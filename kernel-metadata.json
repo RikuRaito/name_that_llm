@@ -1,8 +1,7 @@
 {
     "id": "rikuraito/name-that-llm-eda",
     "title": "Name That LLM EDA",
-
-    "code_file": "main.ipynb",
+    "code_file": "logistic_regression.ipynb",
     "language": "python",
     "kernel_type": "notebook",
     "is_private": true,
