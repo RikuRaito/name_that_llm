@@ -1,0 +1,59 @@
+# LinearSVCへの数値特徴量追加の比較
+
+## 目的
+単語TF-IDFに手作りの数値特徴量を追加したときの、検証Balanced Accuracyの変化を比較する。
+実装は [comparison.ipynb](comparison.ipynb)。既存のノートブックの実行は不要。
+
+## 比較条件
+| 条件名 | 単語TF-IDF | 追加する数値特徴量 |
+|---|---|---|
+| tfidf_only | 使用 | なし（比較基準） |
+| tfidf_all_numeric | 使用 | 全29特徴量 |
+| tfidf_mi_gt_0 | 使用 | 学習側でMI > 0の列 |
+| tfidf_mi_gt_0_1 | 使用 | 学習側でMI > 0.1の列 |
+
+閾値はMI > 1.0ではなく、合意したMI > 0.1を使用する。
+選択列数は再計算結果によって決まる。該当列がない条件は追加列0としてTF-IDFのみで評価する。
+
+## データと分割
+- ローカルではリポジトリのdata/train.csv、Kaggleでは/kaggle/input/competitions/name-that-llm/train.csvを読む。
+- 正解ラベルはmodel。prompt_id・id・行インデックスは説明変数に含めない。
+- StratifiedGroupKFold(n_splits=5, shuffle=True, random_state=42)の最初の分割だけを使用する。
+- groupsはprompt_id。4条件すべてで同じ学習側・検証側を使う。5fold平均ではない。
+- 今回は検証予測と評価まで。テスト予測・提出ファイルは作らない。
+
+## 数値特徴量
+text_features.ipynbと同じ抽出処理をノートブック内に収録した。
+- 長さ8列：文字数、単語数、文数、平均単語長、文長の平均・標準偏差（文字数・単語数それぞれ）。
+- 文体7列：読点数・読点率、句点率、コロン率、セミコロン率、括弧率、Em dash率。
+- 構造6列：改行数・改行率、空行数、箇条書き数、Markdown見出し数・太字数。
+- 追加8列：曲がったアポストロフィ、曲がった引用符、まっすぐな引用符の有無と率、ハイフン率、数字の有無。
+- 改行コードのみ統一。出現率の分母は空白・改行込みの文字数。欠損文章は空文字として扱う。
+- 単語は英字と内部アポストロフィを対象に抽出。文はピリオド・感嘆符・疑問符・改行で分割する。
+- 平均・率の計算対象がない場合は0。文長の標準偏差はddof=0。
+
+## MIと標準化
+- mutual_info_classif(n_neighbors=3, random_state=42)で、学習側の29特徴量とラベルからMIを再計算する。
+- 離散値11列：文数、読点数、改行数、空行数、箇条書き数、見出し数、太字数、追加した有無4列。
+- 文字数・単語数は連続値として近似する。平均・標準偏差・率も連続値。ビニングは行わない。
+- 選択した数値列だけをStandardScalerの既定設定で標準化する。学習側でfitし、検証側は同じ列にtransformのみ適用する。
+- 有無の列も標準化する。数値行列をCSRにしてTF-IDFと横結合する。
+- TF-IDFも学習側のみでfitする。追加重み付け・結合後の再正規化は行わない。
+- 検証ラベルは評価のみに使用し、MI・列選択・標準化のfitには使用しない。
+
+## TF-IDF・モデル設定
+- TfidfVectorizer：analyzer="word"、ngram_range=(1, 2)、lowercase=False、max_features=100000、dtype=float32。その他は既定値。
+- LinearSVC：C=1.0、class_weight="balanced"、dual="auto"、max_iter=5000、random_state=42。その他は既定値。
+- 条件ごとに新しいモデルを学習する。
+
+## 出力と結果の読み方
+- mi_ranking：学習側のMIランキング。
+- feature_sets：各条件の選択列。
+- comparison_results：数値列数、総列数、検証Balanced Accuracy、TF-IDFのみとの差。
+- valid_predictions：検証行の元インデックス、正解ラベル、4条件の予測ラベル。
+- models・scalers：各条件の学習済みモデルと標準化器。
+
+MIの高い列を選んでもTF-IDFへの追加効果があるとは限らない。同じ検証分割での探索結果として解釈し、繰り返しの比較で選んだ最良スコアを独立した最終評価とは扱わない。
+
+## 実行状況
+実データでの学習・評価は未実行。ノートブックを上から実行し、comparison_resultsで結果を確認する。
