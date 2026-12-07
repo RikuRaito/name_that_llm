@@ -57,3 +57,20 @@ MIの高い列を選んでもTF-IDFへの追加効果があるとは限らない
 
 ## 実行状況
 実データでの学習・評価は未実行。ノートブックを上から実行し、comparison_resultsで結果を確認する。
+
+## 文字TF-IDF版の比較
+実装は [comparison_char.ipynb](comparison_char.ipynb)。単語版のcomparison.ipynbは保持し、文字版も単独で上から実行できる。
+
+| 条件名 | 基本特徴量 | 追加する数値特徴量 |
+|---|---|---|
+| tfidf_only | 文字TF-IDF | なし |
+| tfidf_all_numeric | 文字TF-IDF | 全29特徴量 |
+| tfidf_mi_gt_0 | 文字TF-IDF | 学習側でMI > 0の列 |
+| tfidf_mi_gt_0_1 | 文字TF-IDF | 学習側でMI > 0.1の列 |
+
+- TfidfVectorizer：analyzer="char"、ngram_range=(3, 5)、lowercase=False、max_features=100000、dtype=float32。その他は既定値。
+- 語彙・IDFは学習側でfitし、検証側にはtransformのみ適用する。
+- データ・分割・29数値特徴量の定義・MIの計算と選択・StandardScaler・LinearSVCの設定は単語版と同じ。
+- 数値特徴量への追加重み付け、結合後の再正規化は行わない。
+- comparison_resultsで4条件のBalanced Accuracyと文字TF-IDFのみとの差を確認する。
+- 単語版との比較には、それぞれのノートブックで出力される結果を用いる。実データでの文字版の学習・評価は未実行。
